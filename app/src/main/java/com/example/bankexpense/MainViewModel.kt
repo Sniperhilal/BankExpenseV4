@@ -27,6 +27,8 @@ data class DashboardData(
     val categoryTotals: List<Pair<String, Double>> = emptyList(),
     val onlineCredit: Double = 0.0,
     val offlineCredit: Double = 0.0,
+    val entertainmentTotal: Double = 0.0,
+    val essentialTotal: Double = 0.0,
     val largeTransactions: List<LargeTxInfo> = emptyList(),
     val count: Int = 0
 )
@@ -83,6 +85,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
             val online = list.filter { it.isCredit && it.isOnline }.sumOf { it.amount }
             val offline = list.filter { it.isCredit && !it.isOnline }.sumOf { it.amount }
+            val entTotal = list.filter { it.isEntertainment }.sumOf { it.amount }
+            val essTotal = list.filter { !it.isEntertainment }.sumOf { it.amount }
 
             DashboardData(
                 totalSpent = total,
@@ -92,6 +96,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 categoryTotals = catMap,
                 onlineCredit = online,
                 offlineCredit = offline,
+                entertainmentTotal = entTotal,
+                essentialTotal = essTotal,
                 largeTransactions = largeList,
                 count = list.size
             )
@@ -99,6 +105,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleOnline(tx: TransactionItem, checked: Boolean) {
         repo.updateTransaction(tx.copy(isOnline = checked))
+    }
+
+    fun toggleEntertainment(tx: TransactionItem, checked: Boolean) {
+        repo.updateTransaction(tx.copy(isEntertainment = checked))
     }
 
     fun updateCategory(tx: TransactionItem, main: String, sub: String) {
@@ -114,7 +124,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addManualCash(
         timestamp: Long, amount: Double, currency: String,
-        merchant: String, isOnline: Boolean, main: String, sub: String
+        merchant: String, isOnline: Boolean, isEntertainment: Boolean, main: String, sub: String
     ) {
         repo.insertManual(
             TransactionItem(
@@ -127,6 +137,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 currency = currency.ifBlank { "EGP" }.uppercase(),
                 merchant = merchant.trim(),
                 isOnline = isOnline,
+                isEntertainment = isEntertainment,
                 mainCategory = main,
                 subCategory = sub,
                 timestamp = timestamp,

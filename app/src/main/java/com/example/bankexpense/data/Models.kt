@@ -13,6 +13,7 @@ data class TransactionItem(
     val currency: String = "EGP",
     val merchant: String = "",
     val isOnline: Boolean = false,
+    val isEntertainment: Boolean = false,
     val mainCategory: String = "",
     val subCategory: String = "",
     val availableBalance: Double? = null,
@@ -30,6 +31,7 @@ data class TransactionItem(
         put("currency", currency)
         put("merchant", merchant)
         put("isOnline", isOnline)
+        put("isEntertainment", isEntertainment)
         put("mainCategory", mainCategory)
         put("subCategory", subCategory)
         put("smsBody", smsBody)
@@ -39,23 +41,27 @@ data class TransactionItem(
     }
 
     companion object {
-        fun fromJson(o: JSONObject): TransactionItem = TransactionItem(
-            id = o.optLong("id", System.currentTimeMillis()),
-            bankName = o.optString("bankName", ""),
-            cardType = o.optString("cardType", ""),
-            cardNumber = o.optString("cardNumber", ""),
-            isCredit = o.optBoolean("isCredit", false),
-            amount = o.optDouble("amount", 0.0),
-            currency = o.optString("currency", "EGP"),
-            merchant = o.optString("merchant", ""),
-            isOnline = o.optBoolean("isOnline", false),
-            mainCategory = o.optString("mainCategory", ""),
-            subCategory = o.optString("subCategory", ""),
-            availableBalance = if (o.isNull("availableBalance")) null else o.optDouble("availableBalance"),
-            smsBody = o.optString("smsBody", ""),
-            timestamp = o.optLong("timestamp", System.currentTimeMillis()),
-            isManual = o.optBoolean("isManual", false)
-        )
+        fun fromJson(o: JSONObject): TransactionItem {
+            val sub = o.optString("subCategory", "")
+            return TransactionItem(
+                id = o.optLong("id", System.currentTimeMillis()),
+                bankName = o.optString("bankName", ""),
+                cardType = o.optString("cardType", ""),
+                cardNumber = o.optString("cardNumber", ""),
+                isCredit = o.optBoolean("isCredit", false),
+                amount = o.optDouble("amount", 0.0),
+                currency = o.optString("currency", "EGP"),
+                merchant = o.optString("merchant", ""),
+                isOnline = o.optBoolean("isOnline", false),
+                isEntertainment = o.optBoolean("isEntertainment", sub == "ترفيهي"),
+                mainCategory = o.optString("mainCategory", ""),
+                subCategory = sub,
+                availableBalance = if (o.isNull("availableBalance")) null else o.optDouble("availableBalance"),
+                smsBody = o.optString("smsBody", ""),
+                timestamp = o.optLong("timestamp", System.currentTimeMillis()),
+                isManual = o.optBoolean("isManual", false)
+            )
+        }
     }
 }
 

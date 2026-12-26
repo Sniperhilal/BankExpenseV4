@@ -59,6 +59,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val smsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +67,11 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED
         ) {
             smsPermission.launch(Manifest.permission.RECEIVE_SMS)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent { MaterialTheme { AppRoot() } }
     }
@@ -89,7 +95,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("مصروفات البنك V4") },
+                title = { Text("مصروفات البنك V5") },
                 actions = {
                     IconButton(onClick = { showSendersDialog = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "إعدادات البنوك")
@@ -131,6 +137,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 TransactionsTableScreen(
                     transactionsFlow = vm.filteredTransactions,
                     onToggleOnline = { tx, checked -> vm.toggleOnline(tx, checked) },
+                    onToggleEntertainment = { tx, checked -> vm.toggleEntertainment(tx, checked) },
                     onClickCategory = { tx -> editingCategoryTx = tx },
                     onClickDate = { tx -> editingDateTx = tx },
                     onDelete = { tx ->
@@ -183,8 +190,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             categoriesFlow = vm.categories,
             onAddMain = { vm.addMainCategory(it) },
             onAddSub = { main, sub -> vm.addSubCategory(main, sub) },
-            onSave = { ts, amt, curr, merch, online, main, sub ->
-                vm.addManualCash(ts, amt, curr, merch, online, main, sub)
+            onSave = { ts, amt, curr, merch, online, ent, main, sub ->
+                vm.addManualCash(ts, amt, curr, merch, online, ent, main, sub)
                 showAddCash = false
             },
             onDismiss = { showAddCash = false }
@@ -205,6 +212,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 fun TransactionsTableScreen(
     transactionsFlow: StateFlow<List<TransactionItem>>,
     onToggleOnline: (TransactionItem, Boolean) -> Unit,
+    onToggleEntertainment: (TransactionItem, Boolean) -> Unit,
     onClickCategory: (TransactionItem) -> Unit,
     onClickDate: (TransactionItem) -> Unit,
     onDelete: (TransactionItem) -> Unit
@@ -213,16 +221,16 @@ fun TransactionsTableScreen(
     val scroll = rememberScrollState()
 
     Box(Modifier.fillMaxSize().horizontalScroll(scroll)) {
-        Column(Modifier.width(780.dp).fillMaxHeight()) {
+        Column(Modifier.width(830.dp).fillMaxHeight()) {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xFF1976D2)).padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HeaderCell("التاريخ (اضغط للتعديل)", 130.dp)
+                HeaderCell("التاريخ (اضغط للتعديل)", 140.dp)
                 HeaderCell("الكارت / النوع", 150.dp)
                 HeaderCell("القيمة", 100.dp)
                 HeaderCell("المتجر / أونلاين", 170.dp)
-                HeaderCell("التصنيف", 180.dp)
+                HeaderCell("التصنيف / ترفيهي", 220.dp)
                 HeaderCell("حذف", 50.dp)
             }
 
@@ -233,7 +241,7 @@ fun TransactionsTableScreen(
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                     items(list, key = { it.id }) { tx ->
-                        TableRowItem(tx, onToggleOnline, onClickCategory, onClickDate, onDelete)
+                        TableRowItem(tx, onToggleOnline, onToggleEntertainment, onClickCategory, onClickDate, onDelete)
                     }
                 }
             }
@@ -257,6 +265,7 @@ fun HeaderCell(text: String, width: Dp) {
 fun TableRowItem(
     tx: TransactionItem,
     onToggleOnline: (TransactionItem, Boolean) -> Unit,
+    onToggleEntertainment: (TransactionItem, Boolean) -> Unit,
     onClickCategory: (TransactionItem) -> Unit,
     onClickDate: (TransactionItem) -> Unit,
     onDelete: (TransactionItem) -> Unit
@@ -281,7 +290,7 @@ fun TableRowItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.width(130.dp).padding(horizontal = 2.dp).clickable { onClickDate(tx) }.padding(4.dp),
+                Modifier.width(140.dp).padding(horizontal = 2.dp).clickable { onClickDate(tx) }.padding(4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -310,7 +319,7 @@ fun TableRowItem(
 
             Column(Modifier.width(170.dp).padding(horizontal = 2.dp)) {
                 Text(
-                    tx.merchant.ifBlank { if (isIpnOrCash) "-" else "-" },
+                    tx.merchant.ifBlank { "-" },
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -327,20 +336,30 @@ fun TableRowItem(
                 }
             }
 
-            Box(
-                Modifier.width(180.dp).padding(horizontal = 2.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (tx.mainCategory.isBlank()) Color(0xFFFFF3E0) else Color(0xFFE8F5E9))
-                    .clickable { onClickCategory(tx) }
-                    .padding(5.dp)
-            ) {
-                Text(
-                    catLabel,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            Column(Modifier.width(220.dp).padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (tx.mainCategory.isBlank()) Color(0xFFFFF3E0) else Color(0xFFE8F5E9))
+                        .clickable { onClickCategory(tx) }
+                        .padding(5.dp)
+                ) {
+                    Text(
+                        catLabel,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = tx.isEntertainment,
+                        onCheckedChange = { onToggleEntertainment(tx, it) },
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Text("ترفيهي", fontSize = 10.sp)
+                }
             }
 
             Box(Modifier.width(50.dp), contentAlignment = Alignment.Center) {
@@ -452,6 +471,14 @@ fun DashboardScreen(vm: MainViewModel) {
                 Text("3) الكريديت الأونلاين مقابل الكريديت غير الأونلاين", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 OnlineVsOfflineCredit(data.onlineCredit, data.offlineCredit)
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("4) العمليات الترفيهية مقابل العمليات الأساسية", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                EntertainmentVsEssentialPieChart(data.entertainmentTotal, data.essentialTotal)
             }
         }
     }
@@ -663,7 +690,7 @@ fun AddCashDialog(
     categoriesFlow: StateFlow<List<CategoryItem>>,
     onAddMain: (String) -> Unit,
     onAddSub: (String, String) -> Unit,
-    onSave: (Long, Double, String, String, Boolean, String, String) -> Unit,
+    onSave: (Long, Double, String, String, Boolean, Boolean, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -674,6 +701,7 @@ fun AddCashDialog(
     var currency by remember { mutableStateOf("EGP") }
     var merchant by remember { mutableStateOf("") }
     var isOnline by remember { mutableStateOf(false) }
+    var isEntertainment by remember { mutableStateOf(false) }
     var main by remember { mutableStateOf(mains.firstOrNull() ?: "") }
     val subs = categories.filter { it.mainName == main && it.subName.isNotBlank() }.map { it.subName }.distinct()
     var sub by remember { mutableStateOf("") }
@@ -707,6 +735,10 @@ fun AddCashDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = isOnline, onCheckedChange = { isOnline = it })
                     Text("معاملة أونلاين")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isEntertainment, onCheckedChange = { isEntertainment = it })
+                    Text("معاملة ترفيهية")
                 }
                 HorizontalDivider()
                 Text("التصنيف الرئيسي:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -743,7 +775,7 @@ fun AddCashDialog(
                 enabled = amountText.replace(",", ".").toDoubleOrNull()?.let { it > 0 } == true,
                 onClick = {
                     val amt = amountText.replace(",", ".").toDoubleOrNull() ?: return@TextButton
-                    onSave(timestamp, amt, currency, merchant, isOnline, main, sub)
+                    onSave(timestamp, amt, currency, merchant, isOnline, isEntertainment, main, sub)
                 }
             ) { Text("حفظ") }
         },
@@ -775,7 +807,7 @@ fun DropdownSelector(options: List<String>, selected: String, onSelect: (String)
 private fun exportExcel(context: Context, list: List<TransactionItem>) {
     if (list.isEmpty()) return
     val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-    val headers = listOf("التاريخ", "البنك", "نوع ورقم الكارت", "القيمة", "العملة", "المتجر", "أونلاين", "التصنيف الرئيسي", "التصنيف الفرعي", "الرصيد المتبقي")
+    val headers = listOf("التاريخ", "البنك", "نوع ورقم الكارت", "القيمة", "العملة", "المتجر", "أونلاين", "ترفيهي", "التصنيف الرئيسي", "التصنيف الفرعي", "الرصيد المتبقي")
     val rows = list.map {
         listOf(
             fmt.format(Date(it.timestamp)),
@@ -785,6 +817,7 @@ private fun exportExcel(context: Context, list: List<TransactionItem>) {
             it.currency,
             it.merchant,
             if (it.isOnline) "نعم" else "لا",
+            if (it.isEntertainment) "نعم" else "لا",
             it.mainCategory,
             it.subCategory,
             it.availableBalance?.let { b -> formatMoney(b) } ?: ""

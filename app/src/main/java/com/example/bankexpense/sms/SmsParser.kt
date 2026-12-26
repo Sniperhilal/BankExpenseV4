@@ -36,8 +36,9 @@ object SmsParser {
         val beforeBalance = text.split(Regex("available\\s+bal|رصيدك|balance|الرصيد", RegexOption.IGNORE_CASE)).firstOrNull() ?: text
 
         val currencyPattern = """(EGP|USD|EUR|SAR|AED|GBP|KWD|QAR|CAD|AUD|جنيه|دولار|ريال|درهم)"""
-        val amountRegex = Regex("""$currencyPattern\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
-        val revAmountRegex = Regex("""([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\s*$currencyPattern""", RegexOption.IGNORE_CASE)
+        // يقرأ الرقم كاملاً (مثل 1005 أو 1,005.50) ولا يتوقف عند أول 3 أرقام
+        val amountRegex = Regex("""$currencyPattern\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+        val revAmountRegex = Regex("""([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\s*$currencyPattern""", RegexOption.IGNORE_CASE)
 
         val fwdMatch = amountRegex.find(beforeBalance)
         val revMatch = if (fwdMatch == null) revAmountRegex.find(beforeBalance) else null
@@ -99,8 +100,9 @@ object SmsParser {
             }
         }
 
+        val merchantRegex = Regex("""@\s*([^,]+?)(?=\s*,|\s+your\b|\s+available\b|\s+bal\b|\s+رصيد|\s*$)""", RegexOption.IGNORE_CASE)
         val merchant = if (isIpn) "" else {
-            Regex("""@([^\s,]+)""").find(text)?.groupValues?.get(1)?.trim()
+            merchantRegex.find(text)?.groupValues?.get(1)?.trim()?.trimEnd('.', '،', ';')
                 ?: Regex("""(?:at|لدى|في)\s+([A-Za-z0-9_\-\u0600-\u06FF]+)""", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim()
                 ?: ""
         }
@@ -114,6 +116,7 @@ object SmsParser {
             currency = currency,
             merchant = merchant,
             isOnline = false,
+            isEntertainment = false,
             mainCategory = "",
             subCategory = "",
             availableBalance = availableBalance,

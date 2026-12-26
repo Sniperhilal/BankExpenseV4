@@ -52,6 +52,36 @@ fun CreditVsCashPieChart(credit: Double, cash: Double) {
 }
 
 @Composable
+fun EntertainmentVsEssentialPieChart(entertainment: Double, essential: Double) {
+    val total = entertainment + essential
+    val entPct = if (total > 0) entertainment / total * 100 else 0.0
+    val essPct = if (total > 0) essential / total * 100 else 0.0
+    val entColor = Color(0xFFE53935)
+    val essColor = Color(0xFF1E88E5)
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Canvas(modifier = Modifier.size(170.dp)) {
+            val stroke = 38.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val topLeft = Offset(inset, inset)
+            if (total <= 0) {
+                drawArc(Color.LightGray, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+            } else {
+                val entSweep = (entPct * 3.6).toFloat()
+                drawArc(entColor, -90f, entSweep, false, topLeft, arcSize, style = Stroke(stroke))
+                drawArc(essColor, -90f + entSweep, 360f - entSweep, false, topLeft, arcSize, style = Stroke(stroke))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            LegendItem("ترفيهي", entertainment, entPct, entColor)
+            LegendItem("أساسي", essential, essPct, essColor)
+        }
+    }
+}
+
+@Composable
 fun LegendItem(label: String, value: Double, pct: Double, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(color))
