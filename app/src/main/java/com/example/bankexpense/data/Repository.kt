@@ -200,6 +200,45 @@ class AppRepository private constructor(context: Context) {
         saveSenders()
     }
 
+    @Synchronized
+    fun importTransactions(items: List<TransactionItem>): Int {
+        var addedCount = 0
+        val existing = _transactions.value.toMutableList()
+        val newCats = _categories.value.toMutableList()
+
+        for (item in items) {
+            val isDup = existing.any {
+                it.timestamp == item.timestamp &&
+                it.amount == item.amount &&
+                it.merchant == item.merchant &&
+                it.cardType == item.cardType
+            }
+            if (!isDup) {
+                existing.add(item.copy(id = System.nanoTime() + addedCount))
+                addedCount++
+
+                if (item.mainCategory.isNotBlank()) {
+                    if (newCats.none { it.mainName == item.mainCategory && it.subName == item.subCategory }) {
+                        newCats.add(CategoryItem(item.mainCategory, item.subCategory))
+                    }
+                    if (item.merchant.isNotBlank()) {
+                        val key = item.merchant.lowercase()
+                        rules = rules.filterNot { it.merchantKey == key } + MerchantRule(key, item.mainCategory, item.subCategory)
+                    }
+                }
+            }
+        }
+
+        if (addedCount > 0) {
+            _transactions.value = existing.sortedByDescending { it.timestamp }
+            _categories.value = newCats
+            saveTransactions()
+            saveCategories()
+            saveRules()
+        }
+        return addedCount
+    }
+
     companion object {
         @Volatile private var INSTANCE: AppRepository? = null
         fun getInstance(context: Context): AppRepository =

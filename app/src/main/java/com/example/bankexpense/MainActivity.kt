@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -46,10 +48,13 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.bankexpense.data.CategoryItem
 import com.example.bankexpense.data.TransactionItem
+import com.example.bankexpense.excel.XlsxReader
 import com.example.bankexpense.excel.XlsxWriter
 import com.example.bankexpense.ui.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -91,12 +96,39 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     var showAddCash by remember { mutableStateOf(false) }
     var showSendersDialog by remember { mutableStateOf(false) }
 
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val importedCount = withContext(Dispatchers.IO) {
+                        val stream = context.contentResolver.openInputStream(uri) ?: return@withContext -1
+                        val items = XlsxReader.readTransactions(stream)
+                        stream.close()
+                        vm.importTransactions(items)
+                    }
+                    if (importedCount > 0) {
+                        snackbarHostState.showSnackbar("تم استيراد $importedCount معاملة بنجاح")
+                    } else if (importedCount == 0) {
+                        snackbarHostState.showSnackbar("لم تتم إضافة معاملات جديدة (قد تكون مكررة أو الملف غير صالح)")
+                    } else {
+                        snackbarHostState.showSnackbar("تعذر فتح الملف")
+                    }
+                } catch (e: Exception) {
+                    snackbarHostState.showSnackbar("خطأ أثناء الاستيراد: ${e.message}")
+                }
+            }
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("مصروفات البنك V5") },
+                title = { Text("مصروفات البنك V6") },
                 actions = {
+                    IconButton(onClick = { importLauncher.launch("*/*") }) {
+                        Icon(Icons.Default.Download, contentDescription = "استيراد Excel")
+                    }
                     IconButton(onClick = { showSendersDialog = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "إعدادات البنوك")
                     }
@@ -236,7 +268,7 @@ fun TransactionsTableScreen(
 
             if (list.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("لا توجد معاملات.\nأضف اسم البنك من الإعدادات ⚙️ أو انتظر رسائل البنك.", textAlign = TextAlign.Center)
+                    Text("لا توجد معاملات.\nأضف اسم البنك من الإعدادات ⚙️ أو استورد ملف Excel ⬇️ أو انتظر رسائل البنك.", textAlign = TextAlign.Center)
                 }
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
@@ -277,7 +309,6 @@ fun TableRowItem(
         tx.cardNumber.isNotBlank() -> "${tx.cardType}\n${tx.cardNumber}"
         else -> tx.cardType
     }
-    val isIpnOrCash = tx.cardType.equals("IPN TRANSFER", true) || tx.cardType.equals("Cash", true)
     val catLabel = when {
         tx.mainCategory.isBlank() -> "اضغط للتصنيف +"
         tx.subCategory.isBlank() -> tx.mainCategory
@@ -806,7 +837,7 @@ fun DropdownSelector(options: List<String>, selected: String, onSelect: (String)
 
 private fun exportExcel(context: Context, list: List<TransactionItem>) {
     if (list.isEmpty()) return
-    val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
     val headers = listOf("التاريخ", "البنك", "نوع ورقم الكارت", "القيمة", "العملة", "المتجر", "أونلاين", "ترفيهي", "التصنيف الرئيسي", "التصنيف الفرعي", "الرصيد المتبقي")
     val rows = list.map {
         listOf(

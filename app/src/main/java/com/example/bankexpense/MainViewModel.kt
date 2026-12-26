@@ -156,4 +156,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addAllowedSender(name: String) = repo.addAllowedSender(name)
     fun removeAllowedSender(name: String) = repo.removeAllowedSender(name)
+
+    fun importTransactions(items: List<TransactionItem>): Int = repo.importTransactions(items)
 }

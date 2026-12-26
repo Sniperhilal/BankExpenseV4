@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="مصروفات البنك V5"
+        android:label="مصروفات البنك V6"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
 

@@ -36,7 +36,6 @@ object SmsParser {
         val beforeBalance = text.split(Regex("available\\s+bal|رصيدك|balance|الرصيد", RegexOption.IGNORE_CASE)).firstOrNull() ?: text
 
         val currencyPattern = """(EGP|USD|EUR|SAR|AED|GBP|KWD|QAR|CAD|AUD|جنيه|دولار|ريال|درهم)"""
-        // يقرأ الرقم كاملاً (مثل 1005 أو 1,005.50) ولا يتوقف عند أول 3 أرقام
         val amountRegex = Regex("""$currencyPattern\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
         val revAmountRegex = Regex("""([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\s*$currencyPattern""", RegexOption.IGNORE_CASE)
 
